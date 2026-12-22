@@ -9,6 +9,7 @@ import {
   Pencil,
   Save,
   Plus,
+  Search,
 } from "lucide-react";
 import { useEffect,  } from "react";
 export default function ProductList({
@@ -21,6 +22,8 @@ export default function ProductList({
   const [selected, setSelected] = useState<any | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+  const [brandFilter, setBrandFilter] = useState("all");
 
   const openModal = (item: any) => {
   setSelected({
@@ -178,25 +181,58 @@ console.log("SAVE PAYLOAD:", payload);
   const [currentPage, setCurrentPage] = useState(1);
 const productsPerPage = 10;
 
-const totalPages = Math.ceil(list.length / productsPerPage);
+const filteredProducts = list.filter((item: any) => {
+  const term = search.trim().toLowerCase();
+  const matchesSearch = !term || [item.name, item.brand, item.category, item.slug]
+    .some((value) => String(value || "").toLowerCase().includes(term));
+  const matchesBrand = brandFilter === "all" || String(item.brand || "").toLowerCase() === brandFilter.toLowerCase();
+  return matchesSearch && matchesBrand;
+});
+const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
 const startIndex = (currentPage - 1) * productsPerPage;
 
-const currentProducts = list.slice(
+const currentProducts = filteredProducts.slice(
   startIndex,
   startIndex + productsPerPage
 );
 
 useEffect(() => {
-  setCurrentPage((page) =>
-    Math.min(page, Math.max(1, Math.ceil(list.length / productsPerPage)))
-  );
-}, [list.length]);
+  setCurrentPage(1);
+}, [search, brandFilter]);
+
+useEffect(() => {
+  setCurrentPage((page) => Math.min(page, Math.max(1, totalPages)));
+}, [totalPages]);
 
   return (
     <div className="w-full max-w-7xl mx-auto">
       {/* Table Card */}
       <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
         <div className="px-6 py-5 border-b bg-gradient-to-r from-slate-50 to-white">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <label className="relative block flex-1 sm:max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search products, brands, or categories..."
+                aria-label="Search products"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              />
+            </label>
+            <select
+              value={brandFilter}
+              onChange={(event) => setBrandFilter(event.target.value)}
+              aria-label="Filter products by brand"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="all">All brands</option>
+              {(brands || []).map((brand: any) => (
+                <option key={brand._id || brand.name} value={brand.name}>{brand.name}</option>
+              ))}
+            </select>
+          </div>
           {/* <h2 className="text-xl font-bold text-slate-800">
             Product Management
           </h2>
@@ -236,7 +272,7 @@ useEffect(() => {
             </thead>
 
             <tbody className="divide-y divide-gray-100">
-              {list.length > 0 ? (
+              {filteredProducts.length > 0 ? (
                currentProducts.map((item: any) => (
                   <tr
                     key={item._id}
@@ -312,7 +348,7 @@ useEffect(() => {
                     colSpan={6}
                     className="px-6 py-12 text-center text-slate-400"
                   >
-                    No products found.
+                    No products match your search or selected brand.
                   </td>
                 </tr>
               )}
@@ -321,12 +357,12 @@ useEffect(() => {
         </div>
       </div>
 {/* Pagination */}
-{list.length > 0 && (
+{filteredProducts.length > 0 && (
   <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
     <p className="text-sm text-gray-500">
       Showing {startIndex + 1}–
-      {Math.min(startIndex + productsPerPage, list.length)} of{" "}
-      {list.length} products
+      {Math.min(startIndex + productsPerPage, filteredProducts.length)} of{" "}
+      {filteredProducts.length} products
     </p>
 
     <div className="flex flex-wrap items-center gap-2">
